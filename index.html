@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="My Own Expenses by Phani Kumar" />
   <title>Cloud Expense Tracker</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
   <h1>My Own Expenses by Phani Kumar</h1>
@@ -36,6 +36,16 @@
     <button id="addBtn" onclick="addExpense()">Add Expense</button>
   </div>
 
+  <!-- Chart Moved Up -->
+  <div class="card" id="chartCard" style="display:none;">
+    <h2>Spending Breakdown (100%)</h2>
+    <div class="chart-wrap">
+      <div class="pie" id="pieChart"></div>
+      <div class="legend" id="pieLegend"></div>
+    </div>
+  </div>
+
+  <!-- Filter Records Moved Down -->
   <div class="card">
     <h2>Filter Records</h2>
     <select id="monthFilter" onchange="onMonthChange()">
@@ -52,14 +62,6 @@
       </div>
     </div>
     <button class="clear-btn" onclick="resetFilters()">Reset Filters</button>
-  </div>
-
-  <div class="card" id="chartCard" style="display:none;">
-    <h2>Spending Breakdown (100%)</h2>
-    <div class="chart-wrap">
-      <div class="pie" id="pieChart"></div>
-      <div class="legend" id="pieLegend"></div>
-    </div>
   </div>
 
   <div class="card" id="list"></div>
