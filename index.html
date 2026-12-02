@@ -1,436 +1,213 @@
-<script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="My Own Expenses by Phani Kumar" />
+  <title>Cloud Expense Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --bg: #f2f2f7; --card: #ffffff; --primary: #007aff; --text: #1c1c1e; --sub: #8e8e93; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: env(safe-area-inset-top) 16px 40px; }
+    h1 { font-size: 26px; margin: 16px 0 4px; }
+    h2 { font-size: 17px; margin: 0 0 14px; font-weight: 600; }
+    #status { font-size: 12px; color: #34c759; margin-bottom: 12px; font-weight: 600; }
+    .total-card { background: var(--primary); color: #fff; padding: 20px; border-radius: 16px; margin-bottom: 16px; }
+    .total-card small { opacity: 0.85; font-size: 14px; }
+    .total-card div { font-size: 34px; font-weight: 700; margin-top: 4px; }
+    .card { background: var(--card); padding: 16px; border-radius: 14px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 16px; background: #fff; }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.5; }
+    .chart-wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .pie { width: 145px; height: 145px; border-radius: 50%; flex-shrink: 0; background: #e5e5ea; margin: 0 auto; position: relative; }
+    .pie::after { content: "100%"; position: absolute; inset: 36px; background: var(--card); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: var(--sub); }
+    .legend { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px; }
+    .legend-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .legend-left { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #efeff4; }
+    .item:last-child { border-bottom: none; }
+    .del { background: #ff3b30; width: auto; padding: 6px 10px; font-size: 12px; margin: 0 0 0 10px; }
+  </style>
+</head>
+<body>
+  <h1>My Own Expenses by Phani Kumar</h1>
+  <div id="status">● Connecting to cloud...</div>
 
-const SUPABASE_URL = 'https://ckkkllxqehedwweederg.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_Aqpy1EJdYHGaNsXyCuiXxg_U9dAFeP4';
+  <div class="total-card">
+    <small>Total Spent</small>
+    <div id="total">₹0</div>
+  </div>
 
-const db = supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-);
+  <div class="card">
+    <input type="text" id="title" placeholder="What did you buy? (e.g. Lunch)" />
+    <input type="number" id="amount" placeholder="Amount (₹)" inputmode="decimal" />
+    <select id="category">
+      <option value="Food">🍔 Food</option>
+      <option value="Transport">🚕 Transport</option>
+      <option value="Shopping">🛍️ Shopping</option>
+      <option value="Bills">💡 Bills</option>
+      <option value="EMI">💳 EMI</option>
+      <option value="Insurance">🏥 Insurance</option>
+      <option value="Gift">🎁 Gift</option>
+      <option value="Investment">💰💚 Investment</option>
+      <option value="Other">📦 Other</option>
+    </select>
+    <button id="addBtn" onclick="addExpense()">Add Expense</button>
+  </div>
 
-const statusEl = document.getElementById('status');
+  <div class="card" id="chartCard" style="display:none;">
+    <h2>Spending Breakdown (100%)</h2>
+    <div class="chart-wrap">
+      <div class="pie" id="pieChart"></div>
+      <div class="legend" id="pieLegend"></div>
+    </div>
+  </div>
 
-const CATEGORY_META = {
-    Food: { icon: '🍔', color: '#FF9500' },
-    Transport: { icon: '🚕', color: '#007AFF' },
-    Shopping: { icon: '🛍️', color: '#AF52DE' },
-    Bills: { icon: '💡', color: '#FFCC00' },
-    EMI: { icon: '💳', color: '#FF3B30' },
-    Insurance: { icon: '🏥', color: '#5AC8FA' },
-    Gift: { icon: '🎁', color: '#FF2D55' },
-    Investment: { icon: '💰💚', color: '#34C759' },
-    Other: { icon: '📦', color: '#8E8E93' }
-};
+  <div class="card" id="list"></div>
 
-let allExpenses = [];
+  <script>
+    const SUPABASE_URL = 'https://ckkkllxqehedwweederg.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_Aqpy1EJdYHGaNsXyCuiXxg_U9dAFeP4';
 
-function exportCSV() {
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const statusEl = document.getElementById('status');
 
-    if (!allExpenses.length) {
-        alert('No expenses found');
-        return;
-    }
+    const CATEGORY_META = {
+      Food:       { icon: '🍔', color: '#FF9500' },
+      Transport:  { icon: '🚕', color: '#007AFF' },
+      Shopping:   { icon: '🛍️', color: '#AF52DE' },
+      Bills:      { icon: '💡', color: '#FFCC00' },
+      EMI:        { icon: '💳', color: '#FF3B30' },
+      Insurance:  { icon: '🏥', color: '#5AC8FA' },
+      Gift:       { icon: '🎁', color: '#FF2D55' },
+      Investment: { icon: '💰💚', color: '#34C759' },
+      Other:      { icon: '📦', color: '#8E8E93' }
+    };
 
-    let csv = "Title,Amount,Category,Date\n";
+    function renderChart(data, totalSum) {
+      const chartCard = document.getElementById('chartCard');
+      const pieEl = document.getElementById('pieChart');
+      const legendEl = document.getElementById('pieLegend');
 
-    allExpenses.forEach(item => {
-        csv += `"${item.title}",${item.amount},"${item.category}","${item.created_at}"\n`;
-    });
-
-    const blob = new Blob([csv], {
-        type: 'text/csv;charset=utf-8;'
-    });
-
-    const link = document.createElement('a');
-
-    link.href = URL.createObjectURL(blob);
-    link.download = 'expenses.csv';
-
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-}
-
-function renderChart(data, totalSum) {
-
-    const chartCard = document.getElementById('chartCard');
-    const pieEl = document.getElementById('pieChart');
-    const legendEl = document.getElementById('pieLegend');
-
-    if (!data.length || totalSum <= 0) {
+      if (!data.length || totalSum <= 0) {
         chartCard.style.display = 'none';
         return;
-    }
+      }
 
-    chartCard.style.display = 'block';
-
-    const totalsByCat = {};
-
-    data.forEach(item => {
+      chartCard.style.display = 'block';
+      const totalsByCat = {};
+      data.forEach((item) => {
         const cat = item.category || 'Other';
+        totalsByCat[cat] = (totalsByCat[cat] || 0) + Number(item.amount);
+      });
 
-        totalsByCat[cat] =
-            (totalsByCat[cat] || 0) +
-            Number(item.amount);
-    });
+      const sorted = Object.entries(totalsByCat).sort((a, b) => b[1] - a[1]);
 
-    const sorted =
-        Object.entries(totalsByCat)
-            .sort((a, b) => b[1] - a[1]);
+      let currentDeg = 0;
+      const gradientParts = [];
+      legendEl.innerHTML = '';
 
-    let currentDeg = 0;
-    const gradientParts = [];
+      sorted.forEach(([cat, val]) => {
+        const meta = CATEGORY_META[cat] || { icon: '📦', color: '#8E8E93' };
+        const pct = (val / totalSum) * 100;
+        const deg = (val / totalSum) * 360;
+        const nextDeg = currentDeg + deg;
 
-    legendEl.innerHTML = '';
-
-    sorted.forEach(([cat, val]) => {
-
-        const meta =
-            CATEGORY_META[cat] ||
-            CATEGORY_META.Other;
-
-        const pct =
-            (val / totalSum) * 100;
-
-        const deg =
-            (val / totalSum) * 360;
-
-        const nextDeg =
-            currentDeg + deg;
-
-        gradientParts.push(
-            `${meta.color} ${currentDeg.toFixed(2)}deg ${nextDeg.toFixed(2)}deg`
-        );
-
+        gradientParts.push(`${meta.color} ${currentDeg.toFixed(2)}deg ${nextDeg.toFixed(2)}deg`);
         currentDeg = nextDeg;
 
         legendEl.innerHTML += `
-        <div class="legend-row">
+          <div class="legend-row">
             <div class="legend-left">
-                <span class="dot"
-                style="background:${meta.color}">
-                </span>
-
-                <span>
-                    ${meta.icon} ${cat}
-                </span>
+              <span class="dot" style="background:${meta.color}"></span>
+              <span>${meta.icon} ${cat}</span>
             </div>
+            <strong>${pct.toFixed(1)}% <small style="color:#8e8e93;font-weight:400;">(₹${val.toLocaleString('en-IN')})</small></strong>
+          </div>`;
+      });
 
-            <strong>
-                ${pct.toFixed(1)}%
-                <small style="color:#8e8e93;font-weight:400;">
-                    (₹${val.toLocaleString('en-IN')})
-                </small>
-            </strong>
-        </div>`;
-    });
+      pieEl.style.background = `conic-gradient(${gradientParts.join(', ')})`;
+    }
 
-    pieEl.style.background =
-        `conic-gradient(${gradientParts.join(', ')})`;
-
-    pieEl.innerHTML = `
-        <div style="
-            position:absolute;
-            inset:36px;
-            background:white;
-            border-radius:50%;
-            display:flex;
-            align-items:center;
-            justify-content:center;
-            font-weight:700;
-            color:#8e8e93;
-        ">
-          100%
-        </div>`;
-}
-
-async function loadExpenses() {
-
-    const { data, error } = await db
+    async function loadExpenses() {
+      const { data, error } = await db
         .from('expenses')
         .select('*')
-        .order('created_at', {
-            ascending: false
-        });
+        .order('created_at', { ascending: false });
 
-    if (error) {
-
+      if (error) {
         statusEl.style.color = '#ff3b30';
-        statusEl.textContent =
-            '● ' + error.message;
-
+        statusEl.textContent = '● Cloud error: ' + error.message;
         return;
-    }
+      }
 
-    statusEl.style.color = '#34c759';
-    statusEl.textContent =
-        '● Synced with Cloud';
+      statusEl.style.color = '#34c759';
+      statusEl.textContent = '● Synced with Cloud';
 
-    allExpenses = data;
+      const list = document.getElementById('list');
+      const totalEl = document.getElementById('total');
+      let sum = 0;
 
-    const searchText =
-        document.getElementById('searchBox')
-        ?.value
-        ?.toLowerCase() || '';
+      list.innerHTML = data.length ? '' : '<p style="color:#8e8e93;text-align:center;">No expenses yet.</p>';
 
-    const filtered =
-        data.filter(item =>
-            item.title
-                .toLowerCase()
-                .includes(searchText)
-        );
-
-    const list =
-        document.getElementById('list');
-
-    const totalEl =
-        document.getElementById('total');
-
-    let total = 0;
-    let monthTotal = 0;
-    let lastMonthTotal = 0;
-
-    const categoryTotals = {};
-
-    const now = new Date();
-
-    filtered.forEach(item => {
-
-        const amount =
-            Number(item.amount);
-
-        total += amount;
-
-        categoryTotals[item.category] =
-            (categoryTotals[item.category] || 0)
-            + amount;
-
-        const expDate =
-            new Date(item.created_at);
-
-        if (
-            expDate.getMonth() === now.getMonth() &&
-            expDate.getFullYear() === now.getFullYear()
-        ) {
-            monthTotal += amount;
-        }
-
-        const prevMonth =
-            new Date(
-                now.getFullYear(),
-                now.getMonth() - 1,
-                1
-            );
-
-        if (
-            expDate.getMonth() === prevMonth.getMonth() &&
-            expDate.getFullYear() === prevMonth.getFullYear()
-        ) {
-            lastMonthTotal += amount;
-        }
-    });
-
-    totalEl.textContent =
-        '₹' + total.toLocaleString('en-IN');
-
-    const monthEl =
-        document.getElementById('monthTotal');
-
-    const lastMonthEl =
-        document.getElementById('lastMonthTotal');
-
-    const diffEl =
-        document.getElementById('differenceTotal');
-
-    const topCatEl =
-        document.getElementById('topCategory');
-
-    if (monthEl)
-        monthEl.textContent =
-            '₹' + monthTotal.toLocaleString('en-IN');
-
-    if (lastMonthEl)
-        lastMonthEl.textContent =
-            '₹' + lastMonthTotal.toLocaleString('en-IN');
-
-    if (diffEl)
-        diffEl.textContent =
-            '₹' +
-            (monthTotal - lastMonthTotal)
-            .toLocaleString('en-IN');
-
-    const topCategory =
-        Object.entries(categoryTotals)
-            .sort((a, b) => b[1] - a[1])[0];
-
-    if (topCatEl)
-        topCatEl.textContent =
-            topCategory
-                ? topCategory[0]
-                : '-';
-
-    list.innerHTML = '';
-
-    if (!filtered.length) {
-
-        list.innerHTML = `
-        <p style="
-            color:#8e8e93;
-            text-align:center;
-        ">
-            No expenses found.
-        </p>`;
-
-        renderChart([], 0);
-        return;
-    }
-
-    filtered.forEach(item => {
-
-        const icon =
-            CATEGORY_META[item.category]
-            ?.icon || '📦';
-
-        const date =
-            new Date(item.created_at)
-            .toLocaleDateString(
-                'en-IN',
-                {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric'
-                }
-            );
-
+      data.forEach((item) => {
+        sum += Number(item.amount);
+        const icon = CATEGORY_META[item.category]?.icon || '📦';
+        const date = new Date(item.created_at).toLocaleDateString('en-IN', {
+          day: 'numeric', month: 'short', year: 'numeric'
+        });
         list.innerHTML += `
-        <div class="item">
-
+          <div class="item">
             <div>
-                <strong>
-                    ${item.title}
-                </strong>
-                <br>
-
-                <small style="color:#8e8e93">
-                    ${icon}
-                    ${item.category}
-                    •
-                    ${date}
-                </small>
+              <strong>${item.title}</strong><br/>
+              <small style="color:#8e8e93">${icon} ${item.category} • ${date}</small>
             </div>
-
-            <div style="
-                display:flex;
-                align-items:center;
-            ">
-
-                <strong>
-                    ₹${Number(item.amount)
-                    .toLocaleString('en-IN')}
-                </strong>
-
-                <button
-                    class="del"
-                    onclick="removeExpense(${item.id})">
-                    ✕
-                </button>
-
+            <div style="display:flex;align-items:center;">
+              <strong>₹${Number(item.amount).toLocaleString('en-IN')}</strong>
+              <button class="del" onclick="removeExpense(${item.id})">✕</button>
             </div>
+          </div>`;
+      });
 
-        </div>`;
-    });
-
-    renderChart(filtered, total);
-}
-
-async function addExpense() {
-
-    const title =
-        document.getElementById('title')
-        .value.trim();
-
-    const amount =
-        document.getElementById('amount')
-        .value;
-
-    const category =
-        document.getElementById('category')
-        .value;
-
-    if (
-        !title ||
-        !amount ||
-        Number(amount) <= 0
-    ) {
-        alert(
-            'Enter valid title and amount'
-        );
-        return;
+      totalEl.textContent = '₹' + sum.toLocaleString('en-IN');
+      renderChart(data, sum);
     }
 
-    const btn =
-        document.getElementById('addBtn');
+    async function addExpense() {
+      const title = document.getElementById('title').value.trim();
+      const amount = document.getElementById('amount').value;
+      const category = document.getElementById('category').value;
+      const btn = document.getElementById('addBtn');
 
-    btn.disabled = true;
-    btn.textContent = 'Saving...';
+      if (!title || !amount || Number(amount) <= 0) return alert('Enter a valid name and amount');
 
-    const { error } =
-        await db
-            .from('expenses')
-            .insert([
-                {
-                    title,
-                    amount: Number(amount),
-                    category
-                }
-            ]);
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
 
-    btn.disabled = false;
-    btn.textContent = 'Add Expense';
+      const { error } = await db.from('expenses').insert([{ title, amount: Number(amount), category }]);
 
-    if (error) {
-        alert(
-            'Save failed: ' +
-            error.message
-        );
-        return;
+      btn.disabled = false;
+      btn.textContent = 'Add Expense';
+
+      if (error) return alert('Failed to save: ' + error.message);
+
+      document.getElementById('title').value = '';
+      document.getElementById('amount').value = '';
+      loadExpenses();
     }
 
-    document.getElementById('title').value = '';
-    document.getElementById('amount').value = '';
-
-    loadExpenses();
-}
-
-async function removeExpense(id) {
-
-    if (
-        !confirm(
-            'Delete this expense?'
-        )
-    ) {
-        return;
-    }
-
-    const { error } =
-        await db
-            .from('expenses')
-            .delete()
-            .eq('id', id);
-
-    if (error) {
-
-        alert(
-            'Delete failed: ' +
-            error.message
-        );
-
-        return;
+    async function removeExpense(id) {
+      const { error } = await db.from('expenses').delete().eq('id', id);
+      if (error) return alert('Failed to delete: ' + error.message);
+      loadExpenses();
     }
 
     loadExpenses();
-}
-
-loadExpenses();
-
-</script>
+  </script>
+</body>
+</html>
