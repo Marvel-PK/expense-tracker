@@ -1,9 +1,19 @@
 const SUPABASE_URL = 'https://ckkkllxqehedwweederg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Aqpy1EJdYHGaNsXyCuiXxg_U9dAFeP4';
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const statusEl = document.getElementById('status');
+let db;
 let allExpenses = [];
+
+try {
+  if (!window.supabase) {
+    throw new Error('Supabase library failed to load. Check internet or CDN link.');
+  }
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+} catch (err) {
+  statusEl.style.color = '#ff3b30';
+  statusEl.textContent = '● Init Error: ' + err.message;
+}
 
 const CATEGORY_META = {
   Food:       { icon: '🍔', color: '#FF9500' },
@@ -18,22 +28,24 @@ const CATEGORY_META = {
 };
 
 async function fetchExpenses() {
-  const { data, error } = await db
-    .from('expenses')
-    .select('*')
-    .order('created_at', { ascending: false });
+  if (!db) return;
+  try {
+    const { data, error } = await db
+      .from('expenses')
+      .select('*')
+      .order('created_at', { ascending: false });
 
-  if (error) {
+    if (error) throw error;
+
+    statusEl.style.color = '#34c759';
+    statusEl.textContent = '● Connected to Cloud';
+    allExpenses = data || [];
+    populateMonthDropdown(allExpenses);
+    applyFiltersAndRender();
+  } catch (err) {
     statusEl.style.color = '#ff3b30';
-    statusEl.textContent = '● Connection Error: ' + error.message;
-    return;
+    statusEl.textContent = '● Error: ' + (err.message || JSON.stringify(err));
   }
-
-  statusEl.style.color = '#34c759';
-  statusEl.textContent = '● Connected to Cloud';
-  allExpenses = data || [];
-  populateMonthDropdown(allExpenses);
-  applyFiltersAndRender();
 }
 
 async function addExpense() {
