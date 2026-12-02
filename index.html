@@ -59,7 +59,68 @@
     </select>
     <button id="addBtn" onclick="addExpense()">Add Expense</button>
   </div>
+  <div class="card">
 
+<h2>Filter Expenses</h2>
+
+<select id="yearFilter" onchange="loadExpenses()">
+    <option value="">All Years</option>
+</select>
+
+<select id="monthFilter" onchange="loadExpenses()">
+    <option value="">All Months</option>
+    <option value="0">January</option>
+    <option value="1">February</option>
+    <option value="2">March</option>
+    <option value="3">April</option>
+    <option value="4">May</option>
+    <option value="5">June</option>
+    <option value="6">July</option>
+    <option value="7">August</option>
+    <option value="8">September</option>
+    <option value="9">October</option>
+    <option value="10">November</option>
+    <option value="11">December</option>
+</select>
+
+<input type="date" id="fromDate" onchange="loadExpenses()">
+
+<input type="date" id="toDate" onchange="loadExpenses()">
+
+<button onclick="clearFilters()">Clear Filters</button>
+
+</div>
+<div class="card">
+
+<h2>Filter Expenses</h2>
+
+<select id="yearFilter">
+    <option value="">All Years</option>
+</select>
+
+<select id="monthFilter">
+    <option value="">All Months</option>
+    <option value="0">January</option>
+    <option value="1">February</option>
+    <option value="2">March</option>
+    <option value="3">April</option>
+    <option value="4">May</option>
+    <option value="5">June</option>
+    <option value="6">July</option>
+    <option value="7">August</option>
+    <option value="8">September</option>
+    <option value="9">October</option>
+    <option value="10">November</option>
+    <option value="11">December</option>
+</select>
+
+<input type="date" id="fromDate">
+
+<input type="date" id="toDate">
+
+<button>Apply Filter</button>
+
+</div>
   <div class="card" id="chartCard" style="display:none;">
     <h2>Spending Breakdown (100%)</h2>
     <div class="chart-wrap">
