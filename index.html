@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Expenses" />
+  <title>Cloud Expense Tracker</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    :root { --bg: #f2f2f7; --card: #ffffff; --primary: #007aff; --text: #1c1c1e; --sub: #8e8e93; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: env(safe-area-inset-top) 16px 40px; }
+    h1 { font-size: 28px; margin: 16px 0 4px; }
+    #status { font-size: 12px; color: #34c759; margin-bottom: 12px; font-weight: 600; }
+    .total-card { background: var(--primary); color: #fff; padding: 20px; border-radius: 16px; margin-bottom: 16px; }
+    .total-card small { opacity: 0.85; font-size: 14px; }
+    .total-card div { font-size: 34px; font-weight: 700; margin-top: 4px; }
+    .card { background: var(--card); padding: 16px; border-radius: 14px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 16px; }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.5; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #efeff4; }
+    .item:last-child { border-bottom: none; }
+    .del { background: #ff3b30; width: auto; padding: 6px 10px; font-size: 12px; margin: 0 0 0 10px; }
+  </style>
+</head>
+<body>
+  <h1>Expenses</h1>
+  <div id="status">● Connecting to cloud...</div>
+
+  <div class="total-card">
+    <small>Total Spent</small>
+    <div id="total">₹0</div>
+  </div>
+
+  <div class="card">
+    <input type="text" id="title" placeholder="What did you buy? (e.g. Lunch)" />
+    <input type="number" id="amount" placeholder="Amount (₹)" inputmode="decimal" />
+    <select id="category">
+      <option value="Food">🍔 Food</option>
+      <option value="Transport">🚕 Transport</option>
+      <option value="Shopping">🛍️ Shopping</option>
+      <option value="Bills">💡 Bills</option>
+      <option value="Other">📦 Other</option>
+    </select>
+    <button id="addBtn" onclick="addExpense()">Add Expense</button>
+  </div>
+
+  <div class="card" id="list"></div>
+
+  <script>
+    // PASTE YOUR SUPABASE CREDENTIALS BELOW
+    const SUPABASE_URL = 'https://ckkkllxqehedwweederg.supabase.co/rest/v1/';
+    const SUPABASE_KEY = 'sb_publishable_Aqpy1EJdYHGaNsXyCuiXxg_U9dAFeP4';
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const statusEl = document.getElementById('status');
+
+    async function loadExpenses() {
+      const { data, error } = await db
+        .from('expenses')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        statusEl.style.color = '#ff3b30';
+        statusEl.textContent = '● Cloud error: ' + error.message;
+        return;
+      }
+
+      statusEl.style.color = '#34c759';
+      statusEl.textContent = '● Synced with Cloud';
+
+      const list = document.getElementById('list');
+      const totalEl = document.getElementById('total');
+      let sum = 0;
+
+      list.innerHTML = data.length ? '' : '<p style="color:#8e8e93;text-align:center;">No expenses yet.</p>';
+
+      data.forEach((item) => {
+        sum += Number(item.amount);
+        const date = new Date(item.created_at).toLocaleDateString('en-IN', {
+          day: 'numeric', month: 'short', year: 'numeric'
+        });
+        list.innerHTML += `
+          <div class="item">
+            <div>
+              <strong>${item.title}</strong><br/>
+              <small style="color:#8e8e93">${item.category} • ${date}</small>
+            </div>
+            <div style="display:flex;align-items:center;">
+              <strong>₹${Number(item.amount).toLocaleString('en-IN')}</strong>
+              <button class="del" onclick="removeExpense(${item.id})">✕</button>
+            </div>
+          </div>`;
+      });
+
+      totalEl.textContent = '₹' + sum.toLocaleString('en-IN');
+    }
+
+    async function addExpense() {
+      const title = document.getElementById('title').value.trim();
+      const amount = document.getElementById('amount').value;
+      const category = document.getElementById('category').value;
+      const btn = document.getElementById('addBtn');
+
+      if (!title || !amount || Number(amount) <= 0) return alert('Enter a valid name and amount');
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      const { error } = await db.from('expenses').insert([{ title, amount: Number(amount), category }]);
+
+      btn.disabled = false;
+      btn.textContent = 'Add Expense';
+
+      if (error) return alert('Failed to save: ' + error.message);
+
+      document.getElementById('title').value = '';
+      document.getElementById('amount').value = '';
+      loadExpenses();
+    }
+
+    async function removeExpense(id) {
+      const { error } = await db.from('expenses').delete().eq('id', id);
+      if (error) return alert('Failed to delete: ' + error.message);
+      loadExpenses();
+    }
+
+    loadExpenses();
+  </script>
+</body>
+</html>
