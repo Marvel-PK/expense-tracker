@@ -12,15 +12,23 @@
     :root { --bg: #f2f2f7; --card: #ffffff; --primary: #007aff; --text: #1c1c1e; --sub: #8e8e93; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: env(safe-area-inset-top) 16px 40px; }
-    h1 { font-size: 28px; margin: 16px 0 4px; }
+    h1 { font-size: 26px; margin: 16px 0 4px; }
+    h2 { font-size: 17px; margin: 0 0 14px; font-weight: 600; }
     #status { font-size: 12px; color: #34c759; margin-bottom: 12px; font-weight: 600; }
     .total-card { background: var(--primary); color: #fff; padding: 20px; border-radius: 16px; margin-bottom: 16px; }
     .total-card small { opacity: 0.85; font-size: 14px; }
     .total-card div { font-size: 34px; font-weight: 700; margin-top: 4px; }
     .card { background: var(--card); padding: 16px; border-radius: 14px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 16px; }
+    input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 16px; background: #fff; }
     button { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; }
     button:disabled { opacity: 0.5; }
+    .chart-wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .pie { width: 145px; height: 145px; border-radius: 50%; flex-shrink: 0; background: #e5e5ea; margin: 0 auto; position: relative; }
+    .pie::after { content: "100%"; position: absolute; inset: 36px; background: var(--card); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: var(--sub); }
+    .legend { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px; }
+    .legend-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .legend-left { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #efeff4; }
     .item:last-child { border-bottom: none; }
     .del { background: #ff3b30; width: auto; padding: 6px 10px; font-size: 12px; margin: 0 0 0 10px; }
@@ -52,15 +60,79 @@
     <button id="addBtn" onclick="addExpense()">Add Expense</button>
   </div>
 
+  <div class="card" id="chartCard" style="display:none;">
+    <h2>Spending Breakdown (100%)</h2>
+    <div class="chart-wrap">
+      <div class="pie" id="pieChart"></div>
+      <div class="legend" id="pieLegend"></div>
+    </div>
+  </div>
+
   <div class="card" id="list"></div>
 
   <script>
-    // PASTE YOUR SUPABASE CREDENTIALS BELOW
     const SUPABASE_URL = 'https://ckkkllxqehedwweederg.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_Aqpy1EJdYHGaNsXyCuiXxg_U9dAFeP4';
 
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     const statusEl = document.getElementById('status');
+
+    const CATEGORY_META = {
+      Food:       { icon: '🍔', color: '#FF9500' },
+      Transport:  { icon: '🚕', color: '#007AFF' },
+      Shopping:   { icon: '🛍️', color: '#AF52DE' },
+      Bills:      { icon: '💡', color: '#FFCC00' },
+      EMI:        { icon: '💳', color: '#FF3B30' },
+      Insurance:  { icon: '🏥', color: '#5AC8FA' },
+      Gift:       { icon: '🎁', color: '#FF2D55' },
+      Investment: { icon: '💰💚', color: '#34C759' },
+      Other:      { icon: '📦', color: '#8E8E93' }
+    };
+
+    function renderChart(data, totalSum) {
+      const chartCard = document.getElementById('chartCard');
+      const pieEl = document.getElementById('pieChart');
+      const legendEl = document.getElementById('pieLegend');
+
+      if (!data.length || totalSum <= 0) {
+        chartCard.style.display = 'none';
+        return;
+      }
+
+      chartCard.style.display = 'block';
+      const totalsByCat = {};
+      data.forEach((item) => {
+        const cat = item.category || 'Other';
+        totalsByCat[cat] = (totalsByCat[cat] || 0) + Number(item.amount);
+      });
+
+      const sorted = Object.entries(totalsByCat).sort((a, b) => b[1] - a[1]);
+
+      let currentDeg = 0;
+      const gradientParts = [];
+      legendEl.innerHTML = '';
+
+      sorted.forEach(([cat, val]) => {
+        const meta = CATEGORY_META[cat] || { icon: '📦', color: '#8E8E93' };
+        const pct = (val / totalSum) * 100;
+        const deg = (val / totalSum) * 360;
+        const nextDeg = currentDeg + deg;
+
+        gradientParts.push(`${meta.color} ${currentDeg.toFixed(2)}deg ${nextDeg.toFixed(2)}deg`);
+        currentDeg = nextDeg;
+
+        legendEl.innerHTML += `
+          <div class="legend-row">
+            <div class="legend-left">
+              <span class="dot" style="background:${meta.color}"></span>
+              <span>${meta.icon} ${cat}</span>
+            </div>
+            <strong>${pct.toFixed(1)}% <small style="color:#8e8e93;font-weight:400;">(₹${val.toLocaleString('en-IN')})</small></strong>
+          </div>`;
+      });
+
+      pieEl.style.background = `conic-gradient(${gradientParts.join(', ')})`;
+    }
 
     async function loadExpenses() {
       const { data, error } = await db
@@ -85,6 +157,7 @@
 
       data.forEach((item) => {
         sum += Number(item.amount);
+        const icon = CATEGORY_META[item.category]?.icon || '📦';
         const date = new Date(item.created_at).toLocaleDateString('en-IN', {
           day: 'numeric', month: 'short', year: 'numeric'
         });
@@ -92,7 +165,7 @@
           <div class="item">
             <div>
               <strong>${item.title}</strong><br/>
-              <small style="color:#8e8e93">${item.category} • ${date}</small>
+              <small style="color:#8e8e93">${icon} ${item.category} • ${date}</small>
             </div>
             <div style="display:flex;align-items:center;">
               <strong>₹${Number(item.amount).toLocaleString('en-IN')}</strong>
@@ -102,6 +175,7 @@
       });
 
       totalEl.textContent = '₹' + sum.toLocaleString('en-IN');
+      renderChart(data, sum);
     }
 
     async function addExpense() {
