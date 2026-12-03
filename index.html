@@ -19,7 +19,7 @@
     <div id="total">₹0</div>
   </div>
 
-  <div class="card">
+    <div class="card">
     <input type="text" id="title" placeholder="What did you buy? (e.g. Lunch)" />
     <input type="number" id="amount" placeholder="Amount (₹)" inputmode="decimal" />
     <select id="category">
@@ -34,6 +34,7 @@
       <option value="Other">📦 Other</option>
     </select>
     <button id="addBtn" onclick="addExpense()">Add Expense</button>
+    <button id="cancelEditBtn" class="clear-btn" style="display:none;" onclick="cancelEdit()">Cancel Edit</button>
   </div>
 
   <!-- Chart Moved Up -->
