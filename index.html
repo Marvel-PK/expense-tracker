@@ -49,6 +49,7 @@
   </div>
 
   <!-- Filter Records Moved Down -->
+    <!-- Filter Records -->
   <div class="card">
     <h2>Filter Records</h2>
     <select id="monthFilter" onchange="onMonthChange()">
@@ -65,6 +66,7 @@
       </div>
     </div>
     <button class="clear-btn" onclick="resetFilters()">Reset Filters</button>
+    <button class="export-btn" onclick="exportToCSV()">📥 Export Filtered CSV</button>
   </div>
 
   <div class="card" id="list"></div>
