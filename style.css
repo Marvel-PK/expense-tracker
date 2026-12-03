@@ -200,4 +200,11 @@ button:disabled {
   font-size: 12px;
   margin: 0 0 0 10px;
 }
+.export-btn {
+  background: #34c759;
+  color: #fff;
+  margin-top: 8px;
+  padding: 10px;
+  font-size: 14px;
+}
 
