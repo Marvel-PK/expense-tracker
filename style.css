@@ -192,3 +192,12 @@ button:disabled {
   font-size: 12px;
   margin: 0 0 0 10px;
 }
+.edit-btn {
+  background: #ff9500;
+  color: #fff;
+  width: auto;
+  padding: 6px 10px;
+  font-size: 12px;
+  margin: 0 0 0 10px;
+}
+
