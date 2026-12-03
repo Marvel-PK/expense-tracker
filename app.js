@@ -4,6 +4,8 @@ const SUPABASE_KEY = 'sb_publishable_Aqpy1EJdYHGaNsXyCuiXxg_U9dAFeP4';
 const statusEl = document.getElementById('status');
 let db;
 let allExpenses = [];
+let editingId = null;
+
 
 try {
   if (!window.supabase) {
@@ -64,23 +66,62 @@ async function addExpense() {
   }
 
   addBtn.disabled = true;
-  addBtn.textContent = 'Saving...';
+  addBtn.textContent = editingId ? 'Updating...' : 'Saving...';
 
-  const { error } = await db
-    .from('expenses')
-    .insert([{ title, amount, category }]);
+  let error;
+  if (editingId) {
+    const res = await db
+      .from('expenses')
+      .update({ title, amount, category })
+      .eq('id', editingId);
+    error = res.error;
+  } else {
+    const res = await db
+      .from('expenses')
+      .insert([{ title, amount, category }]);
+    error = res.error;
+  }
 
   addBtn.disabled = false;
-  addBtn.textContent = 'Add Expense';
 
   if (error) {
+    addBtn.textContent = editingId ? 'Update Expense' : 'Add Expense';
     alert('Error saving expense: ' + error.message);
   } else {
-    titleInput.value = '';
-    amountInput.value = '';
+    cancelEdit();
     fetchExpenses();
   }
 }
+
+function startEdit(id) {
+  const item = allExpenses.find((exp) => String(exp.id) === String(id));
+  if (!item) return;
+
+  editingId = item.id;
+  document.getElementById('title').value = item.title;
+  document.getElementById('amount').value = item.amount;
+  document.getElementById('category').value = item.category || 'Other';
+
+  const addBtn = document.getElementById('addBtn');
+  addBtn.textContent = 'Update Expense';
+  addBtn.style.background = '#ff9500';
+  document.getElementById('cancelEditBtn').style.display = 'block';
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function cancelEdit() {
+  editingId = null;
+  document.getElementById('title').value = '';
+  document.getElementById('amount').value = '';
+  document.getElementById('category').value = 'Food';
+
+  const addBtn = document.getElementById('addBtn');
+  addBtn.textContent = 'Add Expense';
+  addBtn.style.background = 'var(--primary)';
+  document.getElementById('cancelEditBtn').style.display = 'none';
+}
+
 
 async function deleteExpense(id) {
   if (!confirm('Delete this expense?')) return;
@@ -256,12 +297,14 @@ function renderList(items) {
         </div>
         <div style="display:flex; align-items:center;">
           <strong>₹${Number(item.amount).toLocaleString('en-IN')}</strong>
+          <button class="edit-btn" onclick="startEdit('${item.id}')">✎</button>
           <button class="del" onclick="deleteExpense('${item.id}')">✕</button>
         </div>
       </div>
     `;
   }).join('');
 }
+
 
 function escapeHTML(str) {
   return str.replace(/[&<>'"]/g, (tag) => ({
