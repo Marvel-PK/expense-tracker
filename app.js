@@ -4,6 +4,7 @@ const SUPABASE_KEY = 'sb_publishable_Aqpy1EJdYHGaNsXyCuiXxg_U9dAFeP4';
 const statusEl = document.getElementById('status');
 let db;
 let allExpenses = [];
+let currentFilteredExpenses = [];
 let editingId = null;
 
 
@@ -207,6 +208,7 @@ function applyFiltersAndRender() {
     }
     return true;
   });
+  currentFilteredExpenses = filtered;
 
   if (monthVal !== 'ALL') {
     const monthText = document.getElementById('monthFilter').selectedOptions[0].text.replace('📅 ', '');
@@ -317,3 +319,36 @@ function escapeHTML(str) {
 }
 
 fetchExpenses();
+function exportToCSV() {
+  if (!currentFilteredExpenses || currentFilteredExpenses.length === 0) {
+    alert('No expenses available to export for the current filter.');
+    return;
+  }
+
+  const headers = ['Date', 'Title', 'Category', 'Amount (INR)'];
+  const rows = currentFilteredExpenses.map((item) => {
+    const dateStr = new Date(item.created_at).toLocaleDateString('en-IN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
+    const safeTitle = `"${String(item.title || '').replace(/"/g, '""')}"`;
+    const safeCategory = `"${String(item.category || 'Other').replace(/"/g, '""')}"`;
+    return [dateStr, safeTitle, safeCategory, Number(item.amount)].join(',');
+  });
+
+  const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+
+  const monthVal = document.getElementById('monthFilter').value;
+  const suffix = monthVal !== 'ALL' ? monthVal : new Date().toISOString().split('T')[0];
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `expenses_${suffix}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
